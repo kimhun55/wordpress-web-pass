@@ -21,7 +21,7 @@ Single-site activation; multisite network activation is not supported. No extern
 
 1. สำรอง WordPress files/database และตั้ง staging ให้ใช้ HTTPS
 2. Upload ZIP ที่ Plugins > Add New > Upload Plugin > Activate
-3. เปิดเมนู Web Pass > จัดการรหัสผ่าน เพิ่มรหัสแรก (12–72 ไบต์ แนะนำรหัสสุ่ม)
+3. เปิดเมนู Web Pass > จัดการรหัสผ่าน เพิ่มรหัสแรก (4–72 ไบต์ แนะนำรหัสสุ่ม)
 4. ตรวจการป้องกันระดับ server ตามด้านล่างและล้าง cache ทุกชั้น
 5. Web Pass > ตั้งค่า: เปิดระบบป้องกัน, อายุ Login 24 ชั่วโมง, เก็บ Log 90 วัน, ติ๊กยืนยันการตรวจสอบ, บันทึก
 6. ทดสอบ Incognito และบัญชี Admin รวมถึง endpoint/API ก่อนใช้กับ production

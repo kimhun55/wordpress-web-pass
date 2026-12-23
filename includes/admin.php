@@ -67,7 +67,7 @@ final class KWP_Admin {
             $label=KWP_Store::short(sanitize_text_field(self::val($_POST,'label')),191);
             $pass=self::val($_POST,'password'); $expires=self::date_input(self::val($_POST,'expires'));
             // WordPress hash implementations can trim surrounding whitespace; reject ambiguous input.
-            if ($label===''||$expires===false||($op==='create'&&$pass==='')||($pass!==''&&(strlen($pass)<12||strlen($pass)>72||trim($pass)!==$pass||preg_match('/[\x00-\x1f\x7f]/',$pass)))) self::go('keys','invalid');
+            if ($label===''||$expires===false||($op==='create'&&$pass==='')||($pass!==''&&(strlen($pass)<4||strlen($pass)>72||trim($pass)!==$pass||preg_match('/[\x00-\x1f\x7f]/',$pass)))) self::go('keys','invalid');
             if ($pass!==''&&KWP_Store::duplicate($pass,$id)) self::go('keys','duplicate');
             if ($op==='create') {
                 $ok=$wpdb->insert($t,['label'=>$label,'password_hash'=>wp_hash_password($pass),'enabled'=>1,'expires_at'=>$expires,'created_at'=>KWP_Store::now(),'updated_at'=>KWP_Store::now()]);
@@ -101,7 +101,7 @@ final class KWP_Admin {
     public static function render() {
         if (!current_user_can('manage_options')) return;
         $tab=self::tab();
-        $notices=['saved'=>'บันทึกเรียบร้อย','revoked'=>'ยกเลิกเซสชันทั้งหมดแล้ว','prerequisites'=>'ต้องใช้ HTTPS มีรหัสที่ใช้งานได้ และยืนยันการตรวจสอบ Cache/Media ก่อนเปิดป้องกัน','missing'=>'ไม่พบรหัสผ่าน','limit'=>'รองรับสูงสุด 30 รหัส','invalid'=>'ข้อมูลไม่ถูกต้อง: รหัส 12–72 ไบต์ ไม่มีช่องว่างหัวท้าย และวันหมดอายุต้องอยู่ในอนาคต','duplicate'=>'รหัสผ่านนี้ถูกใช้แล้ว','last'=>'ไม่สามารถปิดหรือลบรหัสสุดท้ายขณะเปิดการป้องกันได้','db_error'=>'ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบฐานข้อมูล'];
+        $notices=['saved'=>'บันทึกเรียบร้อย','revoked'=>'ยกเลิกเซสชันทั้งหมดแล้ว','prerequisites'=>'ต้องใช้ HTTPS มีรหัสที่ใช้งานได้ และยืนยันการตรวจสอบ Cache/Media ก่อนเปิดป้องกัน','missing'=>'ไม่พบรหัสผ่าน','limit'=>'รองรับสูงสุด 30 รหัส','invalid'=>'ข้อมูลไม่ถูกต้อง: รหัส 4–72 ไบต์ ไม่มีช่องว่างหัวท้าย และวันหมดอายุต้องอยู่ในอนาคต','duplicate'=>'รหัสผ่านนี้ถูกใช้แล้ว','last'=>'ไม่สามารถปิดหรือลบรหัสสุดท้ายขณะเปิดการป้องกันได้','db_error'=>'ไม่สามารถบันทึกข้อมูลได้ กรุณาตรวจสอบฐานข้อมูล'];
         $n=self::val($_GET,'kwp_notice');
         echo '<div class="wrap kwp"><header class="kwp-heading"><div><h1>Web Pass</h1><p>ระบบควบคุมการเข้าถึงเว็บไซต์</p></div><span class="kwp-pill '.(KWP_Store::enabled()?'on':'off').'">'.(KWP_Store::enabled()?'Protection ON':'Protection OFF').'</span></header>';
         if (isset($notices[$n])) echo '<div class="notice '.(in_array($n,['saved','revoked'],true)?'notice-success':'notice-error').'"><p>'.esc_html($notices[$n]).'</p></div>';
@@ -143,7 +143,7 @@ final class KWP_Admin {
         echo '<div class="kwp-card"><h2>'.($edit?'แก้ไขรหัสผ่าน':'เพิ่มรหัสผ่าน').'</h2>';
         self::form($edit?'edit':'create',$edit?$edit->id:0);
         $expires=$edit&&$edit->expires_at?wp_date('Y-m-d\TH:i',strtotime($edit->expires_at.' UTC'),wp_timezone()):'';
-        echo '<div class="kwp-fields"><label>ชื่อกำกับ<input required name="label" maxlength="191" value="'.esc_attr($edit?$edit->label:'').'"></label><label>รหัสผ่าน<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" '.($edit?'placeholder="เว้นว่างเพื่อใช้รหัสเดิม"':'required').'></label><label>หมดอายุ (ไม่บังคับ)<input type="datetime-local" name="expires" value="'.esc_attr($expires).'"></label></div><p class="description">รหัส 12–72 ไบต์ แนะนำสุ่มรหัสผ่านที่ยาว ไม่สามารถดูรหัสเดิมย้อนหลังได้</p><button class="button button-primary">'.($edit?'บันทึกการแก้ไข':'เพิ่มรหัสผ่าน').'</button>';
+        echo '<div class="kwp-fields"><label>ชื่อกำกับ<input required name="label" maxlength="191" value="'.esc_attr($edit?$edit->label:'').'"></label><label>รหัสผ่าน<input type="password" name="password" autocomplete="new-password" minlength="4" maxlength="72" '.($edit?'placeholder="เว้นว่างเพื่อใช้รหัสเดิม"':'required').'></label><label>หมดอายุ (ไม่บังคับ)<input type="datetime-local" name="expires" value="'.esc_attr($expires).'"></label></div><p class="description">รหัส 4–72 ไบต์ แนะนำสุ่มรหัสผ่านที่ยาว ไม่สามารถดูรหัสเดิมย้อนหลังได้</p><button class="button button-primary">'.($edit?'บันทึกการแก้ไข':'เพิ่มรหัสผ่าน').'</button>';
         if($edit) echo ' <a class="button" href="'.esc_url(self::url('keys')).'">ยกเลิก</a>';
         echo '</form></div><div class="kwp-card"><h2>รายการรหัสผ่าน ('.esc_html(count($keys)).'/'.KWP_Store::MAX_KEYS.')</h2><div class="kwp-scroll"><table class="widefat striped"><thead><tr><th>ชื่อกำกับ</th><th>รหัสผ่าน</th><th>สถานะ</th><th>หมดอายุ</th><th>เข้าใช้ล่าสุด</th><th>จัดการ</th></tr></thead><tbody>';
         foreach($keys as $k) {
