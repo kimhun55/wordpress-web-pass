@@ -44,6 +44,7 @@ final class KWP_Access {
         self::no_cache(); wp_die('ไม่สามารถเข้าถึงเนื้อหานี้ได้', 'Web Pass', ['response'=>$code]);
     }
     public static function early() {
+        if (isset($_GET['kwp_logo'])) self::logo();
         if (isset($_GET['kwp_media'])) self::media();
         if (!KWP_Store::enabled()) return;
         self::no_cache();
@@ -136,13 +137,39 @@ final class KWP_Access {
         self::no_cache();
         $csrf=self::csrf(); $target=self::target();
         if ($csrf==='') self::deny(503);
+        $style=KWP_Store::appearance();
+        $logo_id=!empty($style['show_logo'])?KWP_Store::logo_attachment_id():0;
+        $logo_url=$logo_id?add_query_arg('kwp_logo','1',home_url('/')):'';
+        $img_src=$logo_url!==''?"img-src 'self'; ":'';
         status_header($status);
         header('Content-Type: text/html; charset=UTF-8');
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
         header('Referrer-Policy: no-referrer');
-        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        header("Content-Security-Policy: default-src 'none'; {$img_src}style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         if (($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD') require KWP_DIR.'templates/gate.php';
+        exit;
+    }
+    private static function logo() {
+        if (!in_array($_SERVER['REQUEST_METHOD']??'GET',['GET','HEAD'],true)) self::deny(405);
+        $style=KWP_Store::appearance();
+        if (empty($style['show_logo'])) self::deny(404);
+        $id=KWP_Store::logo_attachment_id();
+        if (!$id) self::deny(404);
+        $path=get_attached_file($id);
+        $uploads=wp_get_upload_dir();
+        if (!is_string($path)||$path===''||!is_string($uploads['basedir']??null)) self::deny(404);
+        $root=realpath($uploads['basedir']);
+        $file=realpath($path);
+        if ($root===false||$file===false||strpos($file,$root.DIRECTORY_SEPARATOR)!==0||!is_file($file)||!is_readable($file)) self::deny(404);
+        $types=['png'=>'image/png','jpg'=>'image/jpeg','jpeg'=>'image/jpeg','gif'=>'image/gif','webp'=>'image/webp'];
+        $ext=strtolower(pathinfo($file,PATHINFO_EXTENSION));
+        if (!isset($types[$ext])) self::deny(403);
+        header('Content-Type: '.$types[$ext]);
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: public, max-age=3600');
+        header('Content-Length: '.filesize($file));
+        if (($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD') readfile($file);
         exit;
     }
     public static function record_view($template) {

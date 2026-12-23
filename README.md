@@ -35,6 +35,7 @@ Single-site activation; multisite network activation is not supported. No extern
 ## Features / Policy
 
 - หน้า HTML frontend, posts, pages, archive, search, feed, embed ก่อนยืนยันรหัสถูกป้องกันทั้ง GET/POST; admin สามารถ bypass โดย WordPress capability manage_options
+- **ปรับแต่งหน้า Login (`Web Pass > ปรับแต่งหน้า Login`)**: รองรับธีมสำเร็จรูป 4 แบบ (`Classic Green`, `Dark Tech`, `Minimal Blue`, `Warm Amber`), ปรับสี/ข้อความ/ความโค้ง/การจัดวาง พร้อม Live Preview และแสดง **โลโก้เว็บไซต์** อัตโนมัติ (ดึงจาก Site Logo / Site Icon หรือเลือกจาก Media Library) ผ่าน endpoint ภายใน `?kwp_logo=1` ที่จำกัดเฉพาะไฟล์โลโก้ที่ตั้งค่าไว้
 - รหัสผ่านหลายชุด (สูงสุด 30), ชื่อกำกับ, หมดอายุ, edit/enable/disable/delete. เปลี่ยนหรือปิดรหัสเพิกถอน session
 - Cookies: HTTPS only, __Host- prefix, HttpOnly, SameSite=Lax; random 256-bit token; database เก็บ SHA-256 ของ token เท่านั้น; server expiry 24 ชั่วโมง
 - Login challenge CSRF (random host-only cookie + form token), logout token ผูกกับ session, admin nonce/capability, SQL prepared queries

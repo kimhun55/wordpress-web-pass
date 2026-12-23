@@ -11,7 +11,7 @@ final class KWP_Admin {
     }
     public static function menu() {
         add_menu_page('Web Pass','Web Pass','manage_options',self::PAGE,[__CLASS__,'render'],'dashicons-shield-alt',58);
-        foreach (['overview'=>'Dashboard','keys'=>'รหัสผ่าน','logs'=>'Access Logs','settings'=>'ตั้งค่า'] as $tab=>$label) {
+        foreach (['overview'=>'Dashboard','keys'=>'รหัสผ่าน','logs'=>'Access Logs','appearance'=>'ปรับแต่งหน้า Login','settings'=>'ตั้งค่า'] as $tab=>$label) {
             add_submenu_page(self::PAGE,$label,$label,'manage_options',self::PAGE.($tab==='overview'?'':'-'.$tab),[__CLASS__,'render']);
         }
         remove_submenu_page(self::PAGE,self::PAGE);
@@ -19,6 +19,7 @@ final class KWP_Admin {
     }
     public static function assets($hook) {
         if (strpos($hook,'web-pass')!==false) wp_enqueue_style('kwp-admin',plugin_dir_url(KWP_FILE).'assets/admin.css',[],KWP_VERSION);
+        if (strpos($hook,'web-pass-appearance')!==false) wp_enqueue_media();
     }
     private static function val($src,$key) {
         return isset($src[$key])&&is_string($src[$key])?wp_unslash($src[$key]):'';
@@ -28,7 +29,7 @@ final class KWP_Admin {
     }
     private static function tab() {
         $p=self::val($_GET,'page');
-        return in_array($p,['web-pass-keys','web-pass-logs','web-pass-settings'],true)?substr($p,9):'overview';
+        return in_array($p,['web-pass-keys','web-pass-logs','web-pass-appearance','web-pass-settings'],true)?substr($p,9):'overview';
     }
     private static function go($tab,$notice) { wp_safe_redirect(self::url($tab,['kwp_notice'=>$notice])); exit; }
     private static function form($op,$id=0) {
@@ -60,6 +61,20 @@ final class KWP_Admin {
             self::go('settings','saved');
         }
         if ($op==='revoke_all') { KWP_Store::revoke_all(); self::go('settings','revoked'); }
+        if ($op==='appearance') {
+            $raw=[];
+            foreach (['preset','brand','heading','subtitle','label','placeholder','button','footer','logo_id','logo_height','bg','bg_glow','card','border','text','muted','accent','accent_text','lock_bg','input_bg','input_border','radius','align'] as $f) {
+                $raw[$f]=self::val($_POST,$f);
+            }
+            $raw['show_logo']=isset($_POST['show_logo'])?1:0;
+            $raw['show_lock']=isset($_POST['show_lock'])?1:0;
+            update_option(KWP_Store::OPT_STYLE,KWP_Store::sanitize_appearance($raw),false);
+            self::go('appearance','saved');
+        }
+        if ($op==='appearance_reset') {
+            delete_option(KWP_Store::OPT_STYLE);
+            self::go('appearance','saved');
+        }
         $key=$id?KWP_Store::key($id):null;
         if ($op==='create'||$op==='edit') {
             if ($op==='edit'&&!$key) self::go('keys','missing');
@@ -106,9 +121,9 @@ final class KWP_Admin {
         echo '<div class="wrap kwp"><header class="kwp-heading"><div><h1>Web Pass</h1><p>ระบบควบคุมการเข้าถึงเว็บไซต์</p></div><span class="kwp-pill '.(KWP_Store::enabled()?'on':'off').'">'.(KWP_Store::enabled()?'Protection ON':'Protection OFF').'</span></header>';
         if (isset($notices[$n])) echo '<div class="notice '.(in_array($n,['saved','revoked'],true)?'notice-success':'notice-error').'"><p>'.esc_html($notices[$n]).'</p></div>';
         echo '<nav class="kwp-tabs">';
-        foreach (['overview'=>'Dashboard','keys'=>'จัดการรหัสผ่าน','logs'=>'Access Logs','settings'=>'ตั้งค่า'] as $k=>$label) echo '<a class="'.($tab===$k?'active':'').'" href="'.esc_url(self::url($k)).'">'.esc_html($label).'</a>';
+        foreach (['overview'=>'Dashboard','keys'=>'จัดการรหัสผ่าน','logs'=>'Access Logs','appearance'=>'ปรับแต่งหน้า Login','settings'=>'ตั้งค่า'] as $k=>$label) echo '<a class="'.($tab===$k?'active':'').'" href="'.esc_url(self::url($k)).'">'.esc_html($label).'</a>';
         echo '</nav>';
-        if ($tab==='keys') self::keys(); elseif ($tab==='logs') self::logs(); elseif ($tab==='settings') self::settings(); else self::dashboard();
+        if ($tab==='keys') self::keys(); elseif ($tab==='logs') self::logs(); elseif ($tab==='appearance') self::appearance(); elseif ($tab==='settings') self::settings(); else self::dashboard();
         echo '</div>';
     }
     private static function dashboard() {
@@ -224,6 +239,159 @@ final class KWP_Admin {
             if(connection_aborted())break;
         }
         fclose($out);exit;
+    }
+    private static function appearance() {
+        $s = KWP_Store::appearance();
+        $presets = KWP_Store::presets();
+        $site_name = get_bloginfo('name');
+        $effective_logo_id = KWP_Store::logo_attachment_id();
+        $effective_logo_url = $effective_logo_id ? add_query_arg('kwp_logo','1',home_url('/')) : '';
+        $colors = [
+            'bg'=>'พื้นหลัง', 'bg_glow'=>'แสงพื้นหลัง', 'card'=>'การ์ด', 'border'=>'เส้นขอบการ์ด',
+            'text'=>'ตัวอักษรหลัก', 'muted'=>'ตัวอักษรรอง', 'accent'=>'สีหลัก / ปุ่ม', 'accent_text'=>'ตัวอักษรปุ่ม',
+            'lock_bg'=>'พื้นหลังไอคอน', 'input_bg'=>'พื้นหลังช่องกรอก', 'input_border'=>'ขอบช่องกรอก'
+        ];
+        echo '<div class="kwp-customizer"><div class="kwp-card">';
+        echo '<h2>ธีมสำเร็จรูป (Presets)</h2><div class="kwp-presets" id="kwp-presets">';
+        foreach ($presets as $pk => $p) {
+            echo '<button type="button" class="kwp-preset'.($s['preset']===$pk?' sel':'').'" data-preset="'.esc_attr($pk).'"><span class="kwp-sw" style="background:'.esc_attr($p['accent']).'"></span>'.esc_html($p['name']).'</button>';
+        }
+        echo '</div>';
+        self::form('appearance');
+        echo '<input type="hidden" name="preset" id="kwp-preset-val" value="'.esc_attr($s['preset']).'">';
+        echo '<input type="hidden" name="logo_id" id="kwp-logo-id" value="'.esc_attr($s['logo_id']).'">';
+        echo '<h2>ข้อความและโลโก้</h2>';
+        echo '<div class="kwp-fields-2">';
+        echo '<label>ชื่อแบรนด์ / เว็บ<input name="brand" id="kwp-brand" maxlength="100" value="'.esc_attr($s['brand']).'" placeholder="'.esc_attr($site_name).'"></label>';
+        echo '<label>หัวข้อหลัก<input name="heading" id="kwp-heading" maxlength="120" value="'.esc_attr($s['heading']).'" required></label>';
+        echo '</div>';
+        echo '<label class="kwp-full">ข้อความอธิบาย<textarea name="subtitle" id="kwp-subtitle" rows="2" maxlength="300">'.esc_textarea($s['subtitle']).'</textarea></label>';
+        echo '<div class="kwp-fields-2">';
+        echo '<label>ป้ายกำกับช่องรหัส<input name="label" id="kwp-label" maxlength="100" value="'.esc_attr($s['label']).'" required></label>';
+        echo '<label>Placeholder ช่องรหัส<input name="placeholder" id="kwp-placeholder" maxlength="100" value="'.esc_attr($s['placeholder']).'"></label>';
+        echo '<label>ข้อความปุ่ม<input name="button" id="kwp-button" maxlength="80" value="'.esc_attr($s['button']).'" required></label>';
+        echo '<label>ข้อความด้านล่าง (Footer)<input name="footer" id="kwp-footer" maxlength="160" value="'.esc_attr($s['footer']).'" placeholder="© '.esc_attr($site_name).'"></label>';
+        echo '</div>';
+        echo '<div class="kwp-logo-row">';
+        echo '<label class="kwp-inline"><input type="checkbox" name="show_logo" id="kwp-show-logo" value="1" '.checked($s['show_logo'],1,false).'> แสดงโลโก้เว็บไซต์ (ดึง Site Logo อัตโนมัติหากไม่ได้เลือกเอง)</label>';
+        echo '<div class="kwp-logo-btns"><button type="button" class="button" id="kwp-pick-logo">เลือกรูปโลโก้</button> <button type="button" class="button" id="kwp-clear-logo">ใช้โลโก้เว็บเดิม</button> <label class="kwp-inline">สูง <input type="number" name="logo_height" id="kwp-logo-height" min="24" max="120" value="'.esc_attr($s['logo_height']).'"> px</label></div>';
+        echo '</div>';
+        echo '<h2>สีและรูปแบบ</h2><div class="kwp-colors">';
+        foreach ($colors as $ck => $clabel) {
+            echo '<label class="kwp-color"><input type="color" name="'.esc_attr($ck).'" id="kwp-c-'.esc_attr($ck).'" value="'.esc_attr($s[$ck]).'"><span>'.esc_html($clabel).'</span></label>';
+        }
+        echo '</div>';
+        echo '<div class="kwp-fields-2">';
+        echo '<label>ความโค้งมุมการ์ด (px)<input type="number" name="radius" id="kwp-radius" min="0" max="36" value="'.esc_attr($s['radius']).'"></label>';
+        echo '<label>การจัดวาง<select name="align" id="kwp-align"><option value="left" '.selected($s['align'],'left',false).'>ชิดซ้าย</option><option value="center" '.selected($s['align'],'center',false).'>กึ่งกลาง</option></select></label>';
+        echo '</div>';
+        echo '<label class="kwp-inline" style="margin:12px 0"><input type="checkbox" name="show_lock" id="kwp-show-lock" value="1" '.checked($s['show_lock'],1,false).'> แสดงไอคอนแม่กุญแจ</label>';
+        echo '<div class="kwp-actions"><button class="button button-primary">บันทึกหน้า Login</button></div>';
+        echo '</form>';
+        echo '<div style="margin-top:10px">';
+        self::form('appearance_reset');
+        echo '<button class="button" onclick="return confirm(\'รีเซ็ตหน้า Login กลับเป็นค่าเริ่มต้นหรือไม่?\')">รีเซ็ตเป็นค่าเริ่มต้น</button></form></div>';
+        echo '</div>';
+
+        // Right column: Live Preview
+        echo '<div class="kwp-card kwp-preview-shell"><div class="kwp-preview-wrap" id="kwp-pv-wrap">';
+        echo '<span class="kwp-pv-badge">Live Preview</span>';
+        echo '<div class="kwp-pv-card" id="kwp-pv-card">';
+        echo '<div class="kwp-pv-brand" id="kwp-pv-brand"></div>';
+        echo '<div class="kwp-pv-lock" id="kwp-pv-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 118 0v3m-4 4v3"/></svg></div>';
+        echo '<h3 id="kwp-pv-heading"></h3><p id="kwp-pv-subtitle"></p>';
+        echo '<label id="kwp-pv-label"></label><input type="password" id="kwp-pv-input" value="••••••" readonly tabindex="-1">';
+        echo '<button type="button" id="kwp-pv-btn"></button><div class="kwp-pv-foot" id="kwp-pv-foot"></div>';
+        echo '</div></div></div></div>';
+
+        $js_presets = wp_json_encode($presets);
+        $js_site = wp_json_encode($site_name);
+        $js_logo = wp_json_encode($effective_logo_url);
+        echo "<script>(function(){
+const presets=$js_presets, siteName=$js_site;
+let logoUrl=$js_logo, defaultLogoUrl=$js_logo;
+const $=id=>document.getElementById(id);
+const ckeys=".wp_json_encode(array_keys($colors)).";
+function sync(){
+  const wrap=$('kwp-pv-wrap'), card=$('kwp-pv-card'), brandEl=$('kwp-pv-brand');
+  const v=id=>$(id).value;
+  const g=k=>$('kwp-c-'+k).value;
+  wrap.style.background='radial-gradient(ellipse at bottom left,'+g('bg_glow')+',transparent 60%),'+g('bg');
+  card.style.background=g('card');
+  card.style.borderColor=g('border');
+  card.style.color=g('text');
+  card.style.borderRadius=Math.max(0,Math.min(36,parseInt(v('kwp-radius')||22,10)))+'px';
+  const center=v('kwp-align')==='center';
+  card.style.textAlign=center?'center':'left';
+  brandEl.style.justifyContent=center?'center':'flex-start';
+  const brand=v('kwp-brand').trim()||siteName;
+  brandEl.innerHTML='';
+  if($('kwp-show-logo').checked && logoUrl){
+    const img=document.createElement('img');
+    img.src=logoUrl; img.alt=brand;
+    img.style.maxHeight=Math.max(24,Math.min(120,parseInt(v('kwp-logo-height')||44,10)))+'px';
+    brandEl.appendChild(img);
+  } else {
+    brandEl.textContent=brand;
+  }
+  const lock=$('kwp-pv-lock');
+  lock.style.display=$('kwp-show-lock').checked?'inline-grid':'none';
+  lock.style.background=g('lock_bg');
+  lock.style.color=g('accent');
+  $('kwp-pv-heading').textContent=v('kwp-heading')||'เข้าสู่เว็บไซต์';
+  $('kwp-pv-heading').style.color=g('text');
+  $('kwp-pv-subtitle').textContent=v('kwp-subtitle');
+  $('kwp-pv-subtitle').style.color=g('muted');
+  $('kwp-pv-label').textContent=v('kwp-label')||'รหัสผ่านเว็บไซต์';
+  $('kwp-pv-label').style.color=g('text');
+  const inp=$('kwp-pv-input');
+  inp.style.background=g('input_bg');
+  inp.style.borderColor=g('input_border');
+  inp.style.color=g('text');
+  inp.style.textAlign=center?'center':'left';
+  inp.placeholder=v('kwp-placeholder');
+  const btn=$('kwp-pv-btn');
+  btn.textContent=v('kwp-button')||'เข้าสู่เว็บไซต์';
+  btn.style.background=g('accent');
+  btn.style.color=g('accent_text');
+  $('kwp-pv-foot').textContent=v('kwp-footer').trim()||('© '+siteName);
+  $('kwp-pv-foot').style.color=g('muted');
+}
+document.querySelectorAll('#kwp-presets .kwp-preset').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const k=b.dataset.preset, p=presets[k]; if(!p)return;
+    document.querySelectorAll('#kwp-presets .kwp-preset').forEach(x=>x.classList.remove('sel'));
+    b.classList.add('sel');
+    $('kwp-preset-val').value=k;
+    ckeys.forEach(c=>{if(p[c])$('kwp-c-'+c).value=p[c];});
+    $('kwp-radius').value=p.radius;
+    $('kwp-align').value=p.align;
+    sync();
+  });
+});
+document.querySelectorAll('.kwp-customizer input,.kwp-customizer textarea,.kwp-customizer select').forEach(el=>{
+  el.addEventListener('input',sync); el.addEventListener('change',sync);
+});
+if(window.wp && wp.media){
+  $('kwp-pick-logo').addEventListener('click',()=>{
+    const frame=wp.media({title:'เลือกรูปโลโก้',button:{text:'ใช้รูปนี้'},library:{type:'image'},multiple:false});
+    frame.on('select',()=>{
+      const att=frame.state().get('selection').first().toJSON();
+      $('kwp-logo-id').value=att.id;
+      logoUrl=att.url;
+      $('kwp-show-logo').checked=true;
+      sync();
+    });
+    frame.open();
+  });
+}
+$('kwp-clear-logo').addEventListener('click',()=>{
+  $('kwp-logo-id').value='0';
+  logoUrl=defaultLogoUrl;
+  sync();
+});
+sync();
+})();</script>";
     }
     private static function settings() {
         $s=KWP_Store::settings();

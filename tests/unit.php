@@ -6,6 +6,9 @@ function wp_parse_url($u,$component=-1){return parse_url($u,$component);}
 function wp_validate_redirect($u,$fallback){return $u;}
 function get_option($k,$default=[]){return $default;}
 function wp_parse_args($a,$b){return array_merge($b,$a);}
+function sanitize_text_field($s){return trim(strip_tags((string)$s));}
+function sanitize_textarea_field($s){return trim(strip_tags((string)$s));}
+function absint($v){return abs((int)$v);}
 require __DIR__.'/../includes/store.php';
 require __DIR__.'/../includes/access.php';
 require __DIR__.'/../includes/admin.php';
@@ -28,4 +31,13 @@ check(KWP_Store::session('bad')===null,'reject malformed session token before lo
 check(strpos(KWP_Access::cookie(),'__Host-kwp_session_')===0,'host-only cookie prefix');
 $_SERVER['HTTP_USER_AGENT']='Mozilla/5.0 (iPhone) CriOS/123 Safari/604';function wp_unslash($s){return stripslashes($s);}
 check(KWP_Access::device()==='Chrome / iOS','coarse browser and OS summary');
+check(KWP_Store::sanitize_hex('#16764F','#000000')==='#16764f','accept valid 6-digit hex');
+foreach(['red','#fff','#123456;color:red','javascript:alert(1)',''] as $bad) check(KWP_Store::sanitize_hex($bad,'#123456')==='#123456','reject unsafe color '.json_encode($bad));
+$san=KWP_Store::sanitize_appearance(['preset'=>'nope','bg'=>'#fff;background:red','radius'=>999,'logo_height'=>5,'align'=>'right','heading'=>'<b>Hi</b>','show_logo'=>1]);
+check($san['preset']==='classic','fallback invalid preset');
+check($san['bg']==='#eef4ef','fallback invalid bg color');
+check($san['radius']===36,'clamp max border radius');
+check($san['logo_height']===24,'clamp min logo height');
+check($san['align']==='left','fallback invalid alignment');
+check($san['heading']==='Hi','strip HTML tags from heading');
 echo "$n tests passed.\n";

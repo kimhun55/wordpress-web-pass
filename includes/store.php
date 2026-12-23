@@ -3,10 +3,81 @@ defined('ABSPATH') || exit;
 
 final class KWP_Store {
     const OPT = 'kwp_settings';
+    const OPT_STYLE = 'kwp_appearance';
     const MAX_KEYS = 30;
     public static function table($name) { global $wpdb; return $wpdb->prefix . 'web_pass_' . $name; }
     public static function settings() { return wp_parse_args(get_option(self::OPT, []), ['enabled'=>0,'hours'=>24,'days'=>90]); }
     public static function enabled() { return !empty(self::settings()['enabled']); }
+    public static function presets() {
+        return [
+            'classic' => ['name'=>'Classic Green','bg'=>'#eef4ef','bg_glow'=>'#cce6d5','card'=>'#ffffff','border'=>'#d7e5db','text'=>'#18382d','muted'=>'#67766d','accent'=>'#16764f','accent_text'=>'#ffffff','lock_bg'=>'#e6f4eb','input_bg'=>'#ffffff','input_border'=>'#cbdacf','radius'=>22,'align'=>'left'],
+            'dark'    => ['name'=>'Dark Tech','bg'=>'#0b1117','bg_glow'=>'#1f3b5c','card'=>'#131b24','border'=>'#243040','text'=>'#e8eef5','muted'=>'#94a3b8','accent'=>'#0284c7','accent_text'=>'#ffffff','lock_bg'=>'#1a2b3c','input_bg'=>'#0d141c','input_border'=>'#2c3b4f','radius'=>22,'align'=>'left'],
+            'blue'    => ['name'=>'Minimal Blue','bg'=>'#f1f5f9','bg_glow'=>'#dbeafe','card'=>'#ffffff','border'=>'#e2e8f0','text'=>'#0f172a','muted'=>'#64748b','accent'=>'#2563eb','accent_text'=>'#ffffff','lock_bg'=>'#eff6ff','input_bg'=>'#ffffff','input_border'=>'#cbd5e1','radius'=>18,'align'=>'center'],
+            'amber'   => ['name'=>'Warm Amber','bg'=>'#faf7f2','bg_glow'=>'#fde6c4','card'=>'#ffffff','border'=>'#eadfce','text'=>'#3b2a1a','muted'=>'#7a6855','accent'=>'#b45309','accent_text'=>'#ffffff','lock_bg'=>'#fef3c7','input_bg'=>'#ffffff','input_border'=>'#d9c8b4','radius'=>20,'align'=>'left'],
+        ];
+    }
+    public static function appearance_defaults() {
+        $p = self::presets()['classic'];
+        unset($p['name']);
+        return array_merge([
+            'preset' => 'classic',
+            'brand' => '',
+            'heading' => 'เข้าสู่เว็บไซต์',
+            'subtitle' => 'เว็บไซต์นี้จำกัดการเข้าถึง กรุณากรอกรหัสผ่านเพื่ออ่านเนื้อหา',
+            'label' => 'รหัสผ่านเว็บไซต์',
+            'placeholder' => '',
+            'button' => 'เข้าสู่เว็บไซต์',
+            'footer' => '',
+            'show_logo' => 1,
+            'logo_id' => 0,
+            'logo_height' => 44,
+            'show_lock' => 1,
+        ], $p);
+    }
+    public static function sanitize_hex($val, $fallback) {
+        return (is_string($val) && preg_match('/\A#[0-9a-fA-F]{6}\z/', $val)) ? strtolower($val) : $fallback;
+    }
+    public static function sanitize_appearance($raw) {
+        $d = self::appearance_defaults();
+        if (!is_array($raw)) return $d;
+        $presets = self::presets();
+        $out = [];
+        $out['preset'] = (isset($raw['preset']) && is_string($raw['preset']) && isset($presets[$raw['preset']])) ? $raw['preset'] : 'classic';
+        foreach (['brand'=>100,'heading'=>120,'label'=>100,'placeholder'=>100,'button'=>80,'footer'=>160] as $f=>$max) {
+            $v = isset($raw[$f]) && is_string($raw[$f]) ? sanitize_text_field($raw[$f]) : $d[$f];
+            $out[$f] = self::short($v, $max);
+        }
+        $sub = isset($raw['subtitle']) && is_string($raw['subtitle']) ? sanitize_textarea_field($raw['subtitle']) : $d['subtitle'];
+        $out['subtitle'] = self::short($sub, 300);
+        if ($out['heading']==='') $out['heading'] = $d['heading'];
+        if ($out['label']==='') $out['label'] = $d['label'];
+        if ($out['button']==='') $out['button'] = $d['button'];
+        $out['show_logo'] = !empty($raw['show_logo']) ? 1 : 0;
+        $out['logo_id'] = isset($raw['logo_id']) ? absint($raw['logo_id']) : 0;
+        $lh = isset($raw['logo_height']) ? (int)$raw['logo_height'] : $d['logo_height'];
+        $out['logo_height'] = max(24, min(120, $lh));
+        $out['show_lock'] = !empty($raw['show_lock']) ? 1 : 0;
+        foreach (['bg','bg_glow','card','border','text','muted','accent','accent_text','lock_bg','input_bg','input_border'] as $c) {
+            $out[$c] = self::sanitize_hex($raw[$c] ?? '', $d[$c]);
+        }
+        $r = isset($raw['radius']) ? (int)$raw['radius'] : $d['radius'];
+        $out['radius'] = max(0, min(36, $r));
+        $out['align'] = (isset($raw['align']) && $raw['align']==='center') ? 'center' : 'left';
+        return $out;
+    }
+    public static function appearance() {
+        $saved = get_option(self::OPT_STYLE, null);
+        return self::sanitize_appearance(is_array($saved) ? array_merge(self::appearance_defaults(), $saved) : self::appearance_defaults());
+    }
+    public static function logo_attachment_id() {
+        $style = self::appearance();
+        if (!empty($style['logo_id']) && wp_attachment_is_image($style['logo_id'])) return (int)$style['logo_id'];
+        $custom = function_exists('get_theme_mod') ? (int)get_theme_mod('custom_logo') : 0;
+        if ($custom && wp_attachment_is_image($custom)) return $custom;
+        $icon = (int)get_option('site_icon');
+        if ($icon && wp_attachment_is_image($icon)) return $icon;
+        return 0;
+    }
     public static function now() { return gmdate('Y-m-d H:i:s'); }
     public static function activate($network=false) {
         if ($network) wp_die('Activate Web Pass on each site separately.');
