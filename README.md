@@ -3,6 +3,20 @@
 WordPress 6.0+ / PHP 7.4+ (syntax checked on PHP 8.4.12).
 Single-site activation; multisite network activation is not supported. No external dependencies.
 
+## ภาพตัวอย่าง (Screenshots)
+
+### หน้าเข้าสู่เว็บไซต์ (Gate — หน้าใช้งานจริง)
+![Web Pass Gate Login](docs/screenshots/gate.png)
+
+### ตัวอย่างหน้าหลังบ้าน (Design Preview จาก `preview.html` — ข้อมูลจำลอง)
+| Dashboard (ภาพรวม) | จัดการรหัสผ่าน |
+| --- | --- |
+| ![Dashboard](docs/screenshots/admin-overview.png) | ![Passwords](docs/screenshots/admin-passwords.png) |
+
+| Access Logs (ประวัติการเข้าถึง) | ตั้งค่า |
+| --- | --- |
+| ![Access Logs](docs/screenshots/admin-logs.png) | ![Settings](docs/screenshots/admin-settings.png) |
+
 ## ติดตั้งและเปิดใช้งาน (Staging ก่อน)
 
 1. สำรอง WordPress files/database และตั้ง staging ให้ใช้ HTTPS
